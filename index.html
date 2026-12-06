@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tic Tac Toe - SP</title>
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-main: #11131c;
+            --bg-card: #191d2b;
+            --bg-elevated: #222738;
+            --border-subtle: rgba(255, 255, 255, 0.07);
+            --grid-red: #ea4c62;
+            --x-white: #f8fafc;
+            --o-blue: #38bdf8;
+            --success: #10b981;
+            --danger: #ef4444;
+            --text-primary: #f8fafc;
+            --text-secondary: #8b95ad;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            min-height: 100dvh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+
+        .app-shell {
+            width: 100%;
+            max-width: 400px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 28px;
+            padding: 24px;
+            box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+        }
+
+        /* Top Navigation Bar */
+        .top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+            min-height: 38px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-mark {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-weight: 800;
+            font-size: 1.08rem;
+            letter-spacing: -0.02em;
+        }
+
+        .brand-mark .x-dot { color: var(--x-white); }
+        .brand-mark .slash { color: var(--grid-red); }
+        .brand-mark .o-dot { color: var(--o-blue); }
+        .brand-mark .sp-tag { color: var(--o-blue); }
+
+        .room-pill-badge {
+            background: rgba(56, 189, 248, 0.12);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            color: var(--o-blue);
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 5px 10px;
+            border-radius: 10px;
+            letter-spacing: 1px;
+        }
+
+        .icon-btn {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-primary);
+            height: 38px;
+            padding: 0 12px;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease, transform 0.1s ease;
+        }
+
+        .icon-btn:active {
+            transform: scale(0.96);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* ================= VIEW 1: HOME MENU ================= */
+        .menu-hero {
+            text-align: center;
+            margin-bottom: 22px;
+        }
+
+        .menu-hero h1 {
+            font-size: 1.65rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+        }
+
+        .mode-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .mode-card {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: 18px;
+            padding: 15px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            text-align: left;
+            color: var(--text-primary);
+            transition: border-color 0.2s, transform 0.15s;
+        }
+
+        .mode-card:hover {
+            border-color: rgba(56, 189, 248, 0.4);
+        }
+
+        .mode-card:active {
+            transform: scale(0.98);
+        }
+
+        .mode-info h3 {
+            font-size: 1.02rem;
+            font-weight: 700;
+        }
+
+        .mode-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.04);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--o-blue);
+            flex-shrink: 0;
+        }
+
+        .mode-card.online-card .mode-icon {
+            color: var(--grid-red);
+        }
+
+        /* AI Difficulty Drawer inside Home */
+        .ai-setup-box {
+            background: var(--bg-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 14px;
+        }
+
+        .ai-setup-label {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        .diff-group {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .diff-pill {
+            padding: 8px 4px;
+            border-radius: 10px;
+            border: 1px solid var(--border-subtle);
+            background: var(--bg-elevated);
+            color: var(--text-secondary);
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .diff-pill.active {
+            background: rgba(56, 189, 248, 0.14);
+            border-color: var(--o-blue);
+            color: var(--o-blue);
+        }
+
+        .primary-btn {
+            width: 100%;
+            padding: 13px;
+            border: none;
+            border-radius: 14px;
+            background: var(--o-blue);
+            color: #0b1120;
+            font-size: 0.95rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: opacity 0.15s, transform 0.1s;
+        }
+
+        .primary-btn:active {
+            transform: scale(0.98);
+        }
+
+        .app-disclaimer {
+            margin-top: 20px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border-subtle);
+            text-align: center;
+            font-size: 0.74rem;
+            line-height: 1.45;
+            color: var(--text-secondary);
+        }
+
+        /* ================= VIEW 2: ONLINE LOBBY ================= */
+        .lobby-header {
+            margin-bottom: 18px;
+        }
+
+        .lobby-header h2 {
+            font-size: 1.35rem;
+            font-weight: 800;
+            margin-bottom: 4px;
+        }
+
+        .lobby-header p {
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+        }
+
+        .lobby-section {
+            background: var(--bg-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 18px;
+            padding: 16px;
+            margin-bottom: 14px;
+        }
+
+        .section-tag {
+            display: inline-block;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+        }
+
+        .code-display-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: var(--bg-elevated);
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px dashed rgba(255, 255, 255, 0.14);
+        }
+
+        .room-digits {
+            font-size: 1.55rem;
+            font-weight: 800;
+            letter-spacing: 6px;
+            color: var(--o-blue);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .code-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .copy-action {
+            background: rgba(56, 189, 248, 0.15);
+            color: var(--o-blue);
+            border: none;
+            padding: 7px 12px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .refresh-action {
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text-secondary);
+            border: none;
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .divider-or {
+            text-align: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            margin: 10px 0;
+            letter-spacing: 0.08em;
+        }
+
+        .join-form {
+            display: flex;
+            gap: 8px;
+        }
+
+        .numeric-input {
+            flex: 1;
+            min-width: 0;
+            background: var(--bg-elevated);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 12px;
+            padding: 12px;
+            color: var(--text-primary);
+            font-size: 1.25rem;
+            font-weight: 700;
+            text-align: center;
+            letter-spacing: 6px;
+            outline: none;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .numeric-input::placeholder {
+            letter-spacing: 4px;
+            font-size: 1rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .numeric-input:focus {
+            border-color: var(--o-blue);
+        }
+
+        .join-submit {
+            background: var(--success);
+            color: #052e16;
+            border: none;
+            padding: 0 20px;
+            border-radius: 12px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            min-width: 82px;
+            transition: opacity 0.15s;
+        }
+
+        .join-submit.joining-state {
+            background: #f59e0b;
+            color: #1c1917;
+        }
+
+        .lobby-status {
+            margin-top: 12px;
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+            text-align: center;
+            min-height: 20px;
+        }
+
+        /* ================= VIEW 3: GAME ARENA ================= */
+        .scoreboard {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr 1.2fr;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .score-pill {
+            background: var(--bg-main);
+            border: 1.5px solid var(--border-subtle);
+            border-radius: 14px;
+            padding: 9px 6px;
+            text-align: center;
+            transition: border-color 0.25s ease, transform 0.2s ease, background 0.25s ease;
+        }
+
+        .score-pill.active-turn {
+            border-color: var(--o-blue);
+            background: rgba(56, 189, 248, 0.08);
+            transform: translateY(-2px);
+        }
+
+        .score-pill.active-turn.is-x-turn {
+            border-color: var(--x-white);
+            background: rgba(248, 250, 252, 0.08);
+        }
+
+        .player-header {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            margin-bottom: 2px;
+        }
+
+        .score-pill .lbl {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .sym-tag {
+            font-size: 0.68rem;
+            font-weight: 800;
+            padding: 1px 5px;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--x-white);
+        }
+
+        .sym-tag.sym-o {
+            background: rgba(56, 189, 248, 0.18);
+            color: var(--o-blue);
+        }
+
+        .score-pill .num {
+            font-size: 1.3rem;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            color: var(--text-primary);
+        }
+
+        .pill-d .num { color: var(--text-secondary); }
+
+        .turn-banner {
+            text-align: center;
+            font-size: 0.94rem;
+            font-weight: 700;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid transparent;
+            margin-bottom: 16px;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .turn-banner.my-turn-active {
+            background: rgba(16, 185, 129, 0.12);
+            border-color: rgba(16, 185, 129, 0.35);
+            color: #34d399;
+        }
+
+        .round-pulse {
+            animation: pulseFlash 0.4s ease;
+        }
+
+        @keyframes pulseFlash {
+            0% { opacity: 0.35; transform: scale(0.97); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        .board-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            background: #141724;
+            border-radius: 22px;
+            padding: 14px;
+            margin-bottom: 18px;
+            box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.4);
+            transition: opacity 0.2s ease;
+        }
+
+        .board-wrapper.board-locked .cell-btn {
+            cursor: not-allowed;
+        }
+
+        .grid-lines-svg {
+            position: absolute;
+            inset: 14px;
+            width: calc(100% - 28px);
+            height: calc(100% - 28px);
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .cells-grid {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+        }
+
+        .cell-btn {
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16%;
+            position: relative;
+        }
+
+        .board-wrapper:not(.board-locked) .cell-btn:not(.taken):hover::after {
+            content: '';
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .mark-svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+        }
+
+        .mark-svg path,
+        .mark-svg circle {
+            stroke-dasharray: 220;
+            stroke-dashoffset: 220;
+            animation: drawStroke 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        .mark-svg .line-2 {
+            animation-delay: 0.09s;
+        }
+
+        @keyframes drawStroke {
+            to { stroke-dashoffset: 0; }
+        }
+
+        .win-strike-svg {
+            position: absolute;
+            inset: 14px;
+            width: calc(100% - 28px);
+            height: calc(100% - 28px);
+            pointer-events: none;
+            z-index: 3;
+        }
+
+        .win-strike-line {
+            stroke: #38bdf8;
+            stroke-width: 7;
+            stroke-linecap: round;
+            opacity: 0.85;
+            stroke-dasharray: 420;
+            stroke-dashoffset: 420;
+            animation: strikeDraw 0.35s ease-out forwards;
+        }
+
+        @keyframes strikeDraw {
+            to { stroke-dashoffset: 0; }
+        }
+
+        .game-footer {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .btn-reset-all {
+            width: 100%;
+            background: var(--bg-elevated);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-subtle);
+            padding: 12px;
+            border-radius: 14px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-reset-all:active {
+            transform: scale(0.98);
+        }
+
+        .btn-leave-room {
+            width: 100%;
+            background: rgba(239, 68, 68, 0.12);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.25);
+            padding: 12px;
+            border-radius: 14px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .btn-leave-room:active {
+            transform: scale(0.98);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <!-- Persistent Top Bar -->
+        <div class="top-bar">
+            <button class="icon-btn hidden" id="backBtn" onclick="handleTopBack()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+                <span id="backBtnLabel">Menu</span>
+            </button>
+            <div class="brand" id="brandLogo">
+                <div class="brand-mark">
+                    <span class="x-dot">X</span><span class="slash">/</span><span class="o-dot">O</span>
+                    <span>TIC TAC TOE</span>
+                    <span class="sp-tag">- SP</span>
+                </div>
+            </div>
+            <div class="room-pill-badge hidden" id="activeRoomBadge">ROOM 0000</div>
+            <button class="icon-btn" id="soundBtn" onclick="toggleSound()" aria-label="Toggle Sound">
+                <svg id="soundOnIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                <svg id="soundOffIcon" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+            </button>
+        </div>
+
+        <!-- ================= SECTION 1: MODE SELECTION ================= -->
+        <section id="viewMenu">
+            <div class="menu-hero">
+                <h1>Choose Game Mode</h1>
+            </div>
+
+            <div class="mode-list">
+                <button class="mode-card" onclick="toggleAISetup()">
+                    <div class="mode-info">
+                        <h3>Solo vs Computer</h3>
+                    </div>
+                    <div class="mode-icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/></svg>
+                    </div>
+                </button>
+
+                <!-- Expandable AI Difficulty Section -->
+                <div class="ai-setup-box hidden" id="aiSetupBox">
+                    <span class="ai-setup-label">Select Difficulty</span>
+                    <div class="diff-group">
+                        <button class="diff-pill" onclick="selectDifficulty('easy', this)">Casual</button>
+                        <button class="diff-pill" onclick="selectDifficulty('medium', this)">Tactical</button>
+                        <button class="diff-pill active" onclick="selectDifficulty('hard', this)">Master</button>
+                    </div>
+                    <button class="primary-btn" onclick="startGame('ai')">Start Solo Match</button>
+                </div>
+
+                <button class="mode-card" onclick="startGame('pvp')">
+                    <div class="mode-info">
+                        <h3>Pass & Play</h3>
+                    </div>
+                    <div class="mode-icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    </div>
+                </button>
+
+                <button class="mode-card online-card" onclick="openOnlineLobby()">
+                    <div class="mode-info">
+                        <h3>Online Multiplayer</h3>
+                    </div>
+                    <div class="mode-icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                    </div>
+                </button>
+            </div>
+
+            <footer class="app-disclaimer">
+                Disclaimer: Designed for casual entertainment only. Online rooms are temporary and no personal data is stored.
+            </footer>
+        </section>
+
+        <!-- ================= SECTION 2: ONLINE LOBBY ================= -->
+        <section id="viewLobby" class="hidden">
+            <div class="lobby-header">
+                <h2>Online Room</h2>
+                <p>Share your 4-digit code or enter your friend's code</p>
+            </div>
+
+            <!-- Separate Create Room Section -->
+            <div class="lobby-section">
+                <span class="section-tag">1. Create Room (4-Digit Code)</span>
+                <div class="code-display-row">
+                    <span class="room-digits" id="myRoomCode">0000</span>
+                    <div class="code-actions">
+                        <button class="refresh-action" onclick="regenerateRoomCode()" title="New 4-digit code">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                        </button>
+                        <button class="copy-action" id="copyCodeBtn" onclick="copyRoomCode()">Copy</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="divider-or">OR</div>
+
+            <!-- Separate Join Room Section -->
+            <div class="lobby-section">
+                <span class="section-tag">2. Join Friend's Room (4 Digits)</span>
+                <div class="join-form">
+                    <input
+                        type="tel"
+                        inputmode="numeric"
+                        pattern="[0-9]{4}"
+                        maxlength="4"
+                        autocomplete="off"
+                        class="numeric-input"
+                        id="joinCodeInput"
+                        placeholder="0000"
+                    >
+                    <button class="join-submit" id="joinBtn" onclick="toggleJoinRoom()">Join</button>
+                </div>
+            </div>
+
+            <div class="lobby-status" id="connStatus">Connecting to game server...</div>
+        </section>
+
+        <!-- ================= SECTION 3: ACTIVE GAME BOARD ================= -->
+        <section id="viewGame" class="hidden">
+            <div class="scoreboard">
+                <div class="score-pill" id="cardP1">
+                    <div class="player-header">
+                        <span class="lbl" id="labelP1">You</span>
+                        <span class="sym-tag" id="badgeP1">X</span>
+                    </div>
+                    <span class="num" id="scoreP1">0</span>
+                </div>
+                <div class="score-pill pill-d">
+                    <div class="player-header">
+                        <span class="lbl">Draws</span>
+                    </div>
+                    <span class="num" id="scoreDraw">0</span>
+                </div>
+                <div class="score-pill" id="cardP2">
+                    <div class="player-header">
+                        <span class="lbl" id="labelP2">Computer</span>
+                        <span class="sym-tag sym-o" id="badgeP2">O</span>
+                    </div>
+                    <span class="num" id="scoreP2">0</span>
+                </div>
+            </div>
+
+            <div class="turn-banner" id="statusText">Your Turn (X)</div>
+
+            <div class="board-wrapper" id="boardWrapper">
+                <!-- Crisp Red Grid Lines -->
+                <svg class="grid-lines-svg" viewBox="0 0 300 300" preserveAspectRatio="none">
+                    <line x1="100" y1="8" x2="100" y2="292" stroke="#ea4c62" stroke-width="6.5" stroke-linecap="round"/>
+                    <line x1="200" y1="8" x2="200" y2="292" stroke="#ea4c62" stroke-width="6.5" stroke-linecap="round"/>
+                    <line x1="8" y1="100" x2="292" y2="100" stroke="#ea4c62" stroke-width="6.5" stroke-linecap="round"/>
+                    <line x1="8" y1="200" x2="292" y2="200" stroke="#ea4c62" stroke-width="6.5" stroke-linecap="round"/>
+                </svg>
+
+                <!-- Interactive 3x3 Cells -->
+                <div class="cells-grid" id="cellsGrid">
+                    <button class="cell-btn" data-index="0" aria-label="Cell 1"></button>
+                    <button class="cell-btn" data-index="1" aria-label="Cell 2"></button>
+                    <button class="cell-btn" data-index="2" aria-label="Cell 3"></button>
+                    <button class="cell-btn" data-index="3" aria-label="Cell 4"></button>
+                    <button class="cell-btn" data-index="4" aria-label="Cell 5"></button>
+                    <button class="cell-btn" data-index="5" aria-label="Cell 6"></button>
+                    <button class="cell-btn" data-index="6" aria-label="Cell 7"></button>
+                    <button class="cell-btn" data-index="7" aria-label="Cell 8"></button>
+                    <button class="cell-btn" data-index="8" aria-label="Cell 9"></button>
+                </div>
+
+                <!-- Dynamic Winning Strike-through Line -->
+                <svg class="win-strike-svg hidden" id="winStrikeSvg" viewBox="0 0 300 300">
+                    <line id="winStrikeLine" class="win-strike-line" x1="0" y1="0" x2="0" y2="0"/>
+                </svg>
+            </div>
+
+            <div class="game-footer">
+                <button class="btn-reset-all" onclick="resetScores()">Reset Score</button>
+                <button class="btn-leave-room hidden" id="leaveRoomBtn" onclick="leaveOnlineRoom()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                    Leave Room
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // Core Game State
+        let board = ['', '', '', '', '', '', '', '', ''];
+        let activeTurnOwner = 'p1'; // 'p1' = Local/You, 'p2' = Opponent/AI
+        let p1Symbol = 'X';
+        let p2Symbol = 'O';
+        let gameActive = true;
+        let gameMode = 'ai';
+        let difficulty = 'hard';
+        let isAITurn = false;
+        let soundEnabled = true;
+        let scores = { p1: 0, p2: 0, d: 0 };
+        let autoNextRoundTimer = null;
+
+        // Authoritative Online Sync State
+        let mqttClient = null;
+        let myRoomCode = '';
+        let connectedRoomCode = '';
+        let activeRoomTopic = '';
+        let myClientId = 'p_' + Math.random().toString(36).substring(2, 10) + '_' + Date.now().toString(36);
+        let opponentClientId = '';
+        let currentRoundId = 0;
+        let currentTurnClientId = ''; // Strict lock: ONLY the device matching this ID can play!
+        let isConnected = false;
+        let isRoomHost = false;
+        let joinRetryTimer = null;
+        let roundSyncRetryTimer = null;
+
+        // True unpredictable random boolean using Web Crypto + high-res timer entropy
+        function unpredictableCoinFlip() {
+            const arr = new Uint32Array(2);
+            if (window.crypto && window.crypto.getRandomValues) {
+                window.crypto.getRandomValues(arr);
+            } else {
+                arr[0] = Math.floor(Math.random() * 0xffffffff);
+                arr[1] = Math.floor(Math.random() * 0xffffffff);
+            }
+            const timeEntropy = Math.floor(performance.now() * 1000) ^ Date.now();
+            const mixed = (arr[0] ^ arr[1] ^ timeEntropy) >>> 0;
+            return ((mixed >> (mixed % 16)) & 1) === 1;
+        }
+
+        // Winning combinations + SVG strike-through coordinates
+        const winLines = [
+            { combo: [0, 1, 2], coords: [20, 50, 280, 50] },
+            { combo: [3, 4, 5], coords: [20, 150, 280, 150] },
+            { combo: [6, 7, 8], coords: [20, 250, 280, 250] },
+            { combo: [0, 3, 6], coords: [50, 20, 50, 280] },
+            { combo: [1, 4, 7], coords: [150, 20, 150, 280] },
+            { combo: [2, 5, 8], coords: [250, 20, 250, 280] },
+            { combo: [0, 4, 8], coords: [24, 24, 276, 276] },
+            { combo: [2, 4, 6], coords: [276, 24, 24, 276] }
+        ];
+
+        const svgMarkX = `
+            <svg class="mark-svg" viewBox="0 0 100 100">
+                <path d="M 22 22 L 78 78" stroke="#f8fafc" stroke-width="11" stroke-linecap="round"/>
+                <path class="line-2" d="M 78 22 L 22 78" stroke="#f8fafc" stroke-width="11" stroke-linecap="round"/>
+            </svg>`;
+
+        const svgMarkO = `
+            <svg class="mark-svg" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="30" fill="none" stroke="#38bdf8" stroke-width="11" stroke-linecap="round"/>
+            </svg>`;
+
+        const cells = document.querySelectorAll('.cell-btn');
+        const statusText = document.getElementById('statusText');
+        const boardWrapper = document.getElementById('boardWrapper');
+        const joinInput = document.getElementById('joinCodeInput');
+        const joinBtn = document.getElementById('joinBtn');
+
+        // Pre-warm MQTT connection on page load
+        window.addEventListener('load', () => {
+            myRoomCode = generateFourDigitCode();
+            initOnlineMQTT(false);
+        });
+
+        // Strictly allow only 4 numeric digits (0-9)
+        joinInput.addEventListener('input', function () {
+            this.value = this.value.replace(/\D/g, '').slice(0, 4);
+        });
+
+        joinInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') toggleJoinRoom();
+        });
+
+        // Synthesized subtle sound effects
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(freq, type = 'sine', duration = 0.1) {
+            if (!soundEnabled) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.09, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundOnIcon').classList.toggle('hidden', !soundEnabled);
+            document.getElementById('soundOffIcon').classList.toggle('hidden', soundEnabled);
+        }
+
+        function clearAllTimers() {
+            if (autoNextRoundTimer) {
+                clearTimeout(autoNextRoundTimer);
+                autoNextRoundTimer = null;
+            }
+            if (roundSyncRetryTimer) {
+                clearInterval(roundSyncRetryTimer);
+                roundSyncRetryTimer = null;
+            }
+        }
+
+        // ================= NAVIGATION & SECTIONS =================
+        function showSection(sectionId) {
+            ['viewMenu', 'viewLobby', 'viewGame'].forEach(id => {
+                document.getElementById(id).classList.toggle('hidden', id !== sectionId);
+            });
+            const isHome = sectionId === 'viewMenu';
+            const isOnlineGame = sectionId === 'viewGame' && gameMode === 'online';
+
+            document.getElementById('backBtn').classList.toggle('hidden', isHome || isOnlineGame);
+            document.getElementById('brandLogo').classList.toggle('hidden', !isHome);
+            document.getElementById('activeRoomBadge').classList.toggle('hidden', !isOnlineGame);
+            document.getElementById('leaveRoomBtn').classList.toggle('hidden', !isOnlineGame);
+        }
+
+        function handleTopBack() {
+            clearAllTimers();
+            stopJoinRetry();
+            if (gameMode === 'online' && isConnected) {
+                leaveOnlineRoom();
+            } else {
+                goHome();
+            }
+        }
+
+        function goHome() {
+            clearAllTimers();
+            stopJoinRetry();
+            isConnected = false;
+            isRoomHost = false;
+            opponentClientId = '';
+            showSection('viewMenu');
+        }
+
+        function toggleAISetup() {
+            document.getElementById('aiSetupBox').classList.toggle('hidden');
+        }
+
+        function selectDifficulty(level, btn) {
+            difficulty = level;
+            document.querySelectorAll('.diff-pill').forEach(p => p.classList.remove('active'));
+            btn.classList.add('active');
+        }
+
+        function startGame(mode) {
+            clearAllTimers();
+            gameMode = mode;
+            scores = { p1: 0, p2: 0, d: 0 };
+            updateScoreUI();
+
+            if (mode === 'ai') {
+                document.getElementById('labelP1').textContent = 'You';
+                document.getElementById('labelP2').textContent = 'Computer';
+            } else if (mode === 'pvp') {
+                document.getElementById('labelP1').textContent = 'Player 1';
+                document.getElementById('labelP2').textContent = 'Player 2';
+            }
+
+            showSection('viewGame');
+            startLocalRandomRound();
+        }
+
+        // ================= LOCAL RANDOM ROUND (AI & PASS-AND-PLAY) =================
+        function startLocalRandomRound() {
+            clearAllTimers();
+            currentRoundId++;
+
+            const p1GetsX = unpredictableCoinFlip();
+            const p1GoesFirst = unpredictableCoinFlip();
+
+            p1Symbol = p1GetsX ? 'X' : 'O';
+            p2Symbol = p1GetsX ? 'O' : 'X';
+            activeTurnOwner = p1GoesFirst ? 'p1' : 'p2';
+
+            updateSymbolBadges();
+            resetBoardState();
+
+            statusText.classList.remove('round-pulse');
+            void statusText.offsetWidth;
+            statusText.classList.add('round-pulse');
+            playTone(620, 'sine', 0.08);
+
+            if (gameMode === 'ai' && activeTurnOwner === 'p2') {
+                isAITurn = true;
+                updateStatus();
+                setTimeout(() => {
+                    makeAIMove();
+                    isAITurn = false;
+                }, 520);
+            } else {
+                updateStatus();
+            }
+        }
+
+        // ================= AUTHORITATIVE ONLINE ROUND SYNC =================
+        // Host creates a single shared round payload using actual client IDs so BOTH phones agree 100%
+        function createAuthoritativeOnlineRound(roundId, resetScoreFlag = false) {
+            const hostGetsX = unpredictableCoinFlip();
+            const hostGoesFirst = unpredictableCoinFlip();
+
+            return {
+                roundId: roundId,
+                resetScores: resetScoreFlag,
+                xClientId: hostGetsX ? myClientId : opponentClientId,
+                firstTurnClientId: hostGoesFirst ? myClientId : opponentClientId
+            };
+        }
+
+        function applyOnlineRoundPayload(payload) {
+            if (!payload || !payload.roundId) return;
+            // Ignore duplicate delivery of an already active round
+            if (payload.roundId === currentRoundId && board.some(c => c !== '')) return;
+
+            currentRoundId = payload.roundId;
+
+            if (payload.resetScores) {
+                scores = { p1: 0, p2: 0, d: 0 };
+                updateScoreUI();
+            }
+
+            // Strictly determine my symbol & whose turn it is from the shared payload
+            p1Symbol = (payload.xClientId === myClientId) ? 'X' : 'O';
+            p2Symbol = p1Symbol === 'X' ? 'O' : 'X';
+            currentTurnClientId = payload.firstTurnClientId;
+            activeTurnOwner = (currentTurnClientId === myClientId) ? 'p1' : 'p2';
+
+            updateSymbolBadges();
+            resetBoardState();
+
+            statusText.classList.remove('round-pulse');
+            void statusText.offsetWidth;
+            statusText.classList.add('round-pulse');
+            playTone(620, 'sine', 0.08);
+
+            updateStatus();
+        }
+
+        function broadcastOnlineRoundWithRetry(payload) {
+            clearAllTimers();
+            applyOnlineRoundPayload(payload);
+            publishMessage({ type: 'SYNC_ROUND', payload });
+
+            let retries = 0;
+            roundSyncRetryTimer = setInterval(() => {
+                retries++;
+                if (!isConnected || retries > 10) {
+                    clearInterval(roundSyncRetryTimer);
+                    roundSyncRetryTimer = null;
+                    return;
+                }
+                publishMessage({ type: 'SYNC_ROUND', payload });
+            }, 450);
+        }
+
+        function scheduleAutomaticNextRound() {
+            if (autoNextRoundTimer) clearTimeout(autoNextRoundTimer);
+            autoNextRoundTimer = setTimeout(() => {
+                if (document.getElementById('viewGame').classList.contains('hidden')) return;
+                if (gameMode === 'online' && !isConnected) return;
+
+                if (gameMode === 'online') {
+                    // Only the Room Host generates the next random round and syncs both devices
+                    if (isRoomHost) {
+                        const nextPayload = createAuthoritativeOnlineRound(currentRoundId + 1, false);
+                        broadcastOnlineRoundWithRetry(nextPayload);
+                    }
+                } else {
+                    startLocalRandomRound();
+                }
+            }, 1500);
+        }
+
+        function updateSymbolBadges() {
+            const b1 = document.getElementById('badgeP1');
+            const b2 = document.getElementById('badgeP2');
+
+            b1.textContent = p1Symbol;
+            b1.className = 'sym-tag ' + (p1Symbol === 'O' ? 'sym-o' : '');
+
+            b2.textContent = p2Symbol;
+            b2.className = 'sym-tag ' + (p2Symbol === 'O' ? 'sym-o' : '');
+        }
+
+        function updateTurnHighlights() {
+            const card1 = document.getElementById('cardP1');
+            const card2 = document.getElementById('cardP2');
+            card1.classList.remove('active-turn', 'is-x-turn');
+            card2.classList.remove('active-turn', 'is-x-turn');
+            statusText.classList.remove('my-turn-active');
+            boardWrapper.classList.remove('board-locked');
+
+            if (!gameActive) {
+                boardWrapper.classList.add('board-locked');
+                return;
+            }
+
+            const isMyTurn = (gameMode === 'online')
+                ? (currentTurnClientId === myClientId)
+                : (activeTurnOwner === 'p1');
+
+            if (activeTurnOwner === 'p1') {
+                card1.classList.add('active-turn');
+                if (p1Symbol === 'X') card1.classList.add('is-x-turn');
+            } else {
+                card2.classList.add('active-turn');
+                if (p2Symbol === 'X') card2.classList.add('is-x-turn');
+            }
+
+            if (isMyTurn && !isAITurn) {
+                statusText.classList.add('my-turn-active');
+            } else if (gameMode !== 'pvp') {
+                boardWrapper.classList.add('board-locked');
+            }
+        }
+
+        // ================= ONLINE MULTIPLAYER =================
+        function generateFourDigitCode() {
+            return Math.floor(1000 + Math.random() * 9000).toString();
+        }
+
+        function openOnlineLobby() {
+            clearAllTimers();
+            gameMode = 'online';
+            isConnected = false;
+            isRoomHost = false;
+            opponentClientId = '';
+            currentRoundId = 0;
+            stopJoinRetry();
+            joinInput.value = '';
+            if (!myRoomCode) myRoomCode = generateFourDigitCode();
+            document.getElementById('myRoomCode').textContent = myRoomCode;
+            showSection('viewLobby');
+            initOnlineMQTT(true);
+        }
+
+        function regenerateRoomCode() {
+            stopJoinRetry();
+            myRoomCode = generateFourDigitCode();
+            document.getElementById('myRoomCode').textContent = myRoomCode;
+            if (mqttClient && mqttClient.connected) {
+                subscribeToRoom(myRoomCode, () => {
+                    document.getElementById('connStatus').textContent = `New 4-digit room ${myRoomCode} ready.`;
+                });
+            }
+        }
+
+        function initOnlineMQTT(updateUI = true) {
+            if (mqttClient && mqttClient.connected) {
+                subscribeToRoom(myRoomCode, () => {
+                    if (updateUI) {
+                        document.getElementById('connStatus').textContent = `Ready — Share code ${myRoomCode} or join friend.`;
+                    }
+                });
+                return;
+            }
+
+            if (updateUI) {
+                document.getElementById('connStatus').textContent = 'Connecting to game server...';
+            }
+
+            if (!mqttClient) {
+                mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+                    clientId: myClientId,
+                    clean: true,
+                    keepalive: 30,
+                    reconnectPeriod: 1500,
+                    connectTimeout: 6000
+                });
+
+                mqttClient.on('connect', () => {
+                    subscribeToRoom(myRoomCode, () => {
+                        document.getElementById('connStatus').textContent = `Ready — Share code ${myRoomCode} or join friend.`;
+                    });
+                });
+
+                mqttClient.on('message', (topic, message) => {
+                    if (topic !== activeRoomTopic) return;
+                    let data;
+                    try { data = JSON.parse(message.toString()); } catch (e) { return; }
+                    if (data.sender === myClientId) return;
+
+                    if (data.type === 'JOIN') {
+                        // Guest joined my room! Lock opponent ID and send authoritative Round 1
+                        if (!isConnected) {
+                            isConnected = true;
+                            isRoomHost = true;
+                            opponentClientId = data.sender;
+                            connectedRoomCode = myRoomCode;
+
+                            scores = { p1: 0, p2: 0, d: 0 };
+                            updateScoreUI();
+                            document.getElementById('labelP1').textContent = 'You';
+                            document.getElementById('labelP2').textContent = 'Friend';
+                            document.getElementById('activeRoomBadge').textContent = `ROOM ${connectedRoomCode}`;
+                            showSection('viewGame');
+
+                            const round1Payload = createAuthoritativeOnlineRound(1, true);
+                            broadcastOnlineRoundWithRetry(round1Payload);
+                        }
+                    } else if (data.type === 'SYNC_ROUND') {
+                        // Guest receives authoritative round config from Host
+                        stopJoinRetry();
+                        if (!isConnected) {
+                            isConnected = true;
+                            isRoomHost = false;
+                            opponentClientId = data.sender;
+                            document.getElementById('labelP1').textContent = 'You';
+                            document.getElementById('labelP2').textContent = 'Friend';
+                            document.getElementById('activeRoomBadge').textContent = `ROOM ${connectedRoomCode}`;
+                            showSection('viewGame');
+                        }
+                        // Acknowledge receipt so Host stops retrying
+                        publishMessage({ type: 'ROUND_ACK', roundId: data.payload.roundId });
+                        applyOnlineRoundPayload(data.payload);
+                    } else if (data.type === 'ROUND_ACK') {
+                        if (data.roundId === currentRoundId && roundSyncRetryTimer) {
+                            clearInterval(roundSyncRetryTimer);
+                            roundSyncRetryTimer = null;
+                        }
+                    } else if (data.type === 'MOVE') {
+                        // Validate that move belongs to current round and the exact active player
+                        if (data.roundId !== currentRoundId) return;
+                        if (data.sender !== currentTurnClientId) return;
+
+                        applyMove(data.index, data.symbol);
+                        playTone(400, 'triangle', 0.09);
+
+                        if (!checkGameEnd('p2', data.symbol)) {
+                            currentTurnClientId = myClientId;
+                            activeTurnOwner = 'p1';
+                            updateStatus();
+                        }
+                    } else if (data.type === 'LEAVE') {
+                        handleOpponentLeft();
+                    }
+                });
+
+                mqttClient.on('error', () => {
+                    document.getElementById('connStatus').textContent = 'Network unstable, reconnecting...';
+                });
+            }
+        }
+
+        function subscribeToRoom(code, onSubscribedCallback = null) {
+            if (!mqttClient) return;
+            const nextTopic = 'ttt-sp-sync/' + code;
+
+            if (activeRoomTopic && activeRoomTopic !== nextTopic) {
+                mqttClient.unsubscribe(activeRoomTopic);
+            }
+            activeRoomTopic = nextTopic;
+
+            mqttClient.subscribe(activeRoomTopic, { qos: 1 }, (err) => {
+                if (!err && onSubscribedCallback) {
+                    onSubscribedCallback();
+                }
+            });
+        }
+
+        function publishMessage(payload) {
+            if (!mqttClient || !mqttClient.connected || !activeRoomTopic) return;
+            payload.sender = myClientId;
+            mqttClient.publish(activeRoomTopic, JSON.stringify(payload), { qos: 1 });
+        }
+
+        function toggleJoinRoom() {
+            if (joinRetryTimer) {
+                stopJoinRetry();
+                subscribeToRoom(myRoomCode);
+                document.getElementById('connStatus').textContent = 'Join cancelled.';
+                return;
+            }
+            joinRoom();
+        }
+
+        function stopJoinRetry() {
+            if (joinRetryTimer) {
+                clearInterval(joinRetryTimer);
+                joinRetryTimer = null;
+            }
+            joinBtn.textContent = 'Join';
+            joinBtn.classList.remove('joining-state');
+        }
+
+        function joinRoom() {
+            const code = joinInput.value.trim();
+            if (!/^\d{4}$/.test(code)) {
+                document.getElementById('connStatus').textContent = 'Enter a valid 4-digit number code.';
+                joinInput.focus();
+                return;
+            }
+            if (code === myRoomCode) {
+                document.getElementById('connStatus').textContent = 'Enter your friend\'s 4-digit code, not your own.';
+                return;
+            }
+            if (!mqttClient || !mqttClient.connected) {
+                document.getElementById('connStatus').textContent = 'Connecting to server... tap Join again in 1s.';
+                initOnlineMQTT(true);
+                return;
+            }
+
+            connectedRoomCode = code;
+            joinBtn.textContent = 'Cancel';
+            joinBtn.classList.add('joining-state');
+            document.getElementById('connStatus').textContent = `Connecting to room ${code}...`;
+
+            subscribeToRoom(code, () => {
+                publishMessage({ type: 'JOIN' });
+                let attempts = 0;
+                joinRetryTimer = setInterval(() => {
+                    attempts++;
+                    if (isConnected) {
+                        stopJoinRetry();
+                        return;
+                    }
+                    if (attempts > 18) {
+                        stopJoinRetry();
+                        subscribeToRoom(myRoomCode);
+                        document.getElementById('connStatus').innerHTML =
+                            `<span style="color:#f87171;">Room ${code} not responding. Check code & try again.</span>`;
+                        return;
+                    }
+                    publishMessage({ type: 'JOIN' });
+                }, 700);
+            });
+        }
+
+        function leaveOnlineRoom() {
+            clearAllTimers();
+            stopJoinRetry();
+            if (isConnected) {
+                publishMessage({ type: 'LEAVE' });
+            }
+            isConnected = false;
+            isRoomHost = false;
+            opponentClientId = '';
+            currentRoundId = 0;
+            connectedRoomCode = '';
+            joinInput.value = '';
+            myRoomCode = generateFourDigitCode();
+            document.getElementById('myRoomCode').textContent = myRoomCode;
+            if (mqttClient && mqttClient.connected) {
+                subscribeToRoom(myRoomCode);
+            }
+            showSection('viewLobby');
+            document.getElementById('connStatus').textContent = 'You left the room. Create or join another.';
+        }
+
+        function handleOpponentLeft() {
+            clearAllTimers();
+            stopJoinRetry();
+            isConnected = false;
+            isRoomHost = false;
+            opponentClientId = '';
+            currentRoundId = 0;
+            gameActive = false;
+            connectedRoomCode = '';
+            playTone(220, 'sawtooth', 0.25);
+            myRoomCode = generateFourDigitCode();
+            document.getElementById('myRoomCode').textContent = myRoomCode;
+            if (mqttClient && mqttClient.connected) {
+                subscribeToRoom(myRoomCode);
+            }
+            showSection('viewLobby');
+            document.getElementById('connStatus').innerHTML =
+                `<span style="color:#f87171; font-weight:700;">Opponent left the room.</span>`;
+        }
+
+        function copyRoomCode() {
+            const code = document.getElementById('myRoomCode').textContent;
+            if (/^\d{4}$/.test(code)) {
+                navigator.clipboard.writeText(code);
+                const btn = document.getElementById('copyCodeBtn');
+                btn.textContent = 'Copied';
+                setTimeout(() => btn.textContent = 'Copy', 1500);
+            }
+        }
+
+        // ================= GAMEPLAY LOGIC =================
+        cells.forEach(cell => {
+            cell.addEventListener('click', () => {
+                const index = parseInt(cell.dataset.index);
+                if (board[index] !== '' || !gameActive || isAITurn) return;
+
+                if (gameMode === 'online') {
+                    // Hard lock: if it's not my exact client ID's turn, block tap completely!
+                    if (!isConnected || currentTurnClientId !== myClientId) return;
+                }
+
+                const moveOwner = activeTurnOwner;
+                const moveSymbol = moveOwner === 'p1' ? p1Symbol : p2Symbol;
+
+                applyMove(index, moveSymbol);
+                playTone(moveSymbol === 'X' ? 520 : 420, 'triangle', 0.09);
+
+                if (gameMode === 'online') {
+                    // Immediately pass turn lock to opponent before publishing move
+                    currentTurnClientId = opponentClientId;
+                    activeTurnOwner = 'p2';
+                    publishMessage({
+                        type: 'MOVE',
+                        roundId: currentRoundId,
+                        index: index,
+                        symbol: moveSymbol
+                    });
+                    if (!checkGameEnd('p1', moveSymbol)) {
+                        updateStatus();
+                    }
+                    return;
+                }
+
+                if (checkGameEnd(moveOwner, moveSymbol)) return;
+
+                activeTurnOwner = moveOwner === 'p1' ? 'p2' : 'p1';
+
+                if (gameMode === 'ai' && activeTurnOwner === 'p2' && gameActive) {
+                    isAITurn = true;
+                    updateStatus();
+                    setTimeout(() => {
+                        makeAIMove();
+                        isAITurn = false;
+                    }, 360);
+                } else {
+                    updateStatus();
+                }
+            });
+        });
+
+        function applyMove(index, symbol) {
+            board[index] = symbol;
+            cells[index].innerHTML = symbol === 'X' ? svgMarkX : svgMarkO;
+            cells[index].classList.add('taken');
+        }
+
+        function makeAIMove() {
+            if (!gameActive) return;
+            let move;
+            if (difficulty === 'easy') {
+                move = getRandomMove();
+            } else if (difficulty === 'medium') {
+                move = Math.random() < 0.55 ? getBestMoveMinimax(p2Symbol, p1Symbol) : getRandomMove();
+            } else {
+                move = getBestMoveMinimax(p2Symbol, p1Symbol);
+            }
+
+            applyMove(move, p2Symbol);
+            playTone(380, 'triangle', 0.09);
+            if (checkGameEnd('p2', p2Symbol)) return;
+
+            activeTurnOwner = 'p1';
+            updateStatus();
+        }
+
+        function checkGameEnd(winnerOwner, winnerSymbol) {
+            const winData = getWinningLine(board, winnerSymbol);
+            if (winData) {
+                drawWinStrike(winData.coords, winnerSymbol);
+                const p1Won = winnerOwner === 'p1';
+
+                let msg = '';
+                if (gameMode === 'ai') {
+                    msg = p1Won ? `You Win! (${winnerSymbol})` : `Computer Wins (${winnerSymbol})`;
+                } else if (gameMode === 'online') {
+                    msg = p1Won ? `You Win! (${winnerSymbol})` : `Friend Wins (${winnerSymbol})`;
+                } else {
+                    msg = p1Won ? `Player 1 Wins (${winnerSymbol})` : `Player 2 Wins (${winnerSymbol})`;
+                }
+
+                statusText.textContent = msg;
+                gameActive = false;
+                if (p1Won) scores.p1++;
+                else scores.p2++;
+
+                updateScoreUI();
+                updateTurnHighlights();
+                [523, 659, 784].forEach((f, i) => setTimeout(() => playTone(f, 'sine', 0.16), i * 95));
+
+                scheduleAutomaticNextRound();
+                return true;
+            }
+
+            if (board.every(cell => cell !== '')) {
+                statusText.textContent = 'Match Drawn';
+                gameActive = false;
+                scores.d++;
+                updateScoreUI();
+                updateTurnHighlights();
+                playTone(240, 'sawtooth', 0.2);
+
+                scheduleAutomaticNextRound();
+                return true;
+            }
+            return false;
+        }
+
+        function drawWinStrike([x1, y1, x2, y2], symbol) {
+            const svg = document.getElementById('winStrikeSvg');
+            const line = document.getElementById('winStrikeLine');
+            line.setAttribute('x1', x1);
+            line.setAttribute('y1', y1);
+            line.setAttribute('x2', x2);
+            line.setAttribute('y2', y2);
+            line.style.stroke = symbol === 'O' ? '#38bdf8' : '#f8fafc';
+            svg.classList.remove('hidden');
+        }
+
+        function getBestMoveMinimax(aiSym, humanSym) {
+            if (board.every(c => c === '')) {
+                const openers = [0, 2, 4, 6, 8];
+                return openers[Math.floor(Math.random() * openers.length)];
+            }
+
+            let bestScore = -Infinity;
+            let move = 0;
+            for (let i = 0; i < 9; i++) {
+                if (board[i] === '') {
+                    board[i] = aiSym;
+                    let score = minimax(board, 0, false, aiSym, humanSym);
+                    board[i] = '';
+                    if (score > bestScore) {
+                        bestScore = score;
+                        move = i;
+                    }
+                }
+            }
+            return move;
+        }
+
+        function minimax(b, depth, isMax, aiSym, humanSym) {
+            if (getWinningLine(b, aiSym)) return 10 - depth;
+            if (getWinningLine(b, humanSym)) return depth - 10;
+            if (b.every(c => c !== '')) return 0;
+
+            if (isMax) {
+                let best = -Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (b[i] === '') {
+                        b[i] = aiSym;
+                        best = Math.max(best, minimax(b, depth + 1, false, aiSym, humanSym));
+                        b[i] = '';
+                    }
+                }
+                return best;
+            } else {
+                let best = Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (b[i] === '') {
+                        b[i] = humanSym;
+                        best = Math.min(best, minimax(b, depth + 1, true, aiSym, humanSym));
+                        b[i] = '';
+                    }
+                }
+                return best;
+            }
+        }
+
+        function getRandomMove() {
+            const open = board.map((v, i) => v === '' ? i : null).filter(v => v !== null);
+            return open[Math.floor(Math.random() * open.length)];
+        }
+
+        function getWinningLine(b, symbol) {
+            return winLines.find(item => item.combo.every(idx => b[idx] === symbol)) || null;
+        }
+
+        function updateStatus() {
+            if (!gameActive) return;
+            updateTurnHighlights();
+
+            if (gameMode === 'ai') {
+                statusText.textContent = activeTurnOwner === 'p1'
+                    ? `Your Turn (${p1Symbol})`
+                    : `Computer Turn (${p2Symbol})...`;
+            } else if (gameMode === 'online') {
+                statusText.textContent = currentTurnClientId === myClientId
+                    ? `Your Turn (${p1Symbol})`
+                    : `Friend's Turn (${p2Symbol})...`;
+            } else {
+                statusText.textContent = activeTurnOwner === 'p1'
+                    ? `Player 1's Turn (${p1Symbol})`
+                    : `Player 2's Turn (${p2Symbol})`;
+            }
+        }
+
+        function resetBoardState() {
+            board = ['', '', '', '', '', '', '', '', ''];
+            gameActive = true;
+            isAITurn = false;
+            document.getElementById('winStrikeSvg').classList.add('hidden');
+            cells.forEach(cell => {
+                cell.innerHTML = '';
+                cell.classList.remove('taken');
+            });
+        }
+
+        function updateScoreUI() {
+            document.getElementById('scoreP1').textContent = scores.p1;
+            document.getElementById('scoreP2').textContent = scores.p2;
+            document.getElementById('scoreDraw').textContent = scores.d;
+        }
+
+        function resetScores() {
+            clearAllTimers();
+            scores = { p1: 0, p2: 0, d: 0 };
+            updateScoreUI();
+
+            if (gameMode === 'online' && isConnected) {
+                if (isRoomHost) {
+                    const resetPayload = createAuthoritativeOnlineRound(currentRoundId + 1, true);
+                    broadcastOnlineRoundWithRetry(resetPayload);
+                } else {
+                    publishMessage({ type: 'REQUEST_RESET' });
+                }
+            } else {
+                startLocalRandomRound();
+            }
+        }
+    </script>
+</body>
+</html>
